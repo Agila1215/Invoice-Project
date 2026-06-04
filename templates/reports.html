@@ -1,0 +1,646 @@
+{% extends "base.html" %}
+{% block title %}Revenue Reports{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Header -->
+    <div class="page-header mb-4">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+                <h4 class="mb-1">Revenue Reports</h4>
+                <p class="text-muted mb-0">Financial analytics & performance metrics</p>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-outline-primary" onclick="exportPDF()">
+                    <i class="bi bi-file-pdf"></i> PDF
+                </button>
+                <button class="btn btn-outline-success" onclick="exportExcel()">
+                    <i class="bi bi-file-excel"></i> Excel
+                </button>
+                <button class="btn btn-outline-secondary" onclick="window.print()">
+                    <i class="bi bi-printer"></i> Print
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="filter-card mb-4">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Year</label>
+                <select id="yearFilter" class="form-select" onchange="loadReports()">
+                    <option value="2024">2024</option>
+                    <option value="2025">2025</option>
+                    <option value="2026" selected>2026</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Period</label>
+                <select id="periodFilter" class="form-select" onchange="loadReports()">
+                    <option value="monthly" selected>Monthly</option>
+                    <option value="quarterly">Quarterly</option>
+                    <option value="yearly">Yearly</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Customer</label>
+                <select id="customerFilter" class="form-select" onchange="loadReports()">
+                    <option value="all">All Customers</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Payment Status</label>
+                <select id="statusFilter" class="form-select" onchange="loadReports()">
+                    <option value="all">All Status</option>
+                    <option value="paid">Paid</option>
+                    <option value="pending">Pending</option>
+                    <option value="overdue">Overdue</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Metrics Cards -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-primary">
+                    <i class="bi bi-graph-up"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Total Revenue</span>
+                    <h3 class="metric-value" id="totalRevenue">₹0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-danger">
+                    <i class="bi bi-cart-x"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Total Expenses</span>
+                    <h3 class="metric-value" id="totalExpenses">₹0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-success">
+                    <i class="bi bi-wallet2"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Net Profit</span>
+                    <h3 class="metric-value" id="netProfit">₹0</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="metric-card">
+                <div class="metric-icon bg-warning">
+                    <i class="bi bi-percent"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Profit Margin</span>
+                    <h3 class="metric-value" id="profitMargin">0%</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Revenue Chart Section -->
+    <div class="row g-4 mb-4">
+        <div class="col-lg-8">
+            <div class="chart-card">
+                <div class="card-header-custom">
+                    <h5 class="mb-0">Revenue & Profit Trend</h5>
+                    <div class="chart-legend">
+                        <span><i class="bi bi-circle-fill" style="color: #667eea;"></i> Revenue</span>
+                        <span><i class="bi bi-circle-fill" style="color: #28a745;"></i> Profit</span>
+                    </div>
+                </div>
+                <div class="card-body-custom">
+                    <canvas id="revenueProfitChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="chart-card">
+                <div class="card-header-custom">
+                    <h5 class="mb-0">Payment Distribution</h5>
+                </div>
+                <div class="card-body-custom">
+                    <canvas id="paymentPieChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expenses Breakdown & Tax -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="data-card">
+                <div class="card-header-custom">
+                    <h5 class="mb-0">Expenses Breakdown</h5>
+                    <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#expenseModal">
+                        <i class="bi bi-plus"></i> Add Expense
+                    </button>
+                </div>
+                <div class="card-body-custom p-0">
+                    <div class="table-responsive">
+                        <table class="table-mini">
+                            <thead>
+                                <tr><th>Category</th><th>Amount</th><th>Date</th><th>Action</th></tr>
+                            </thead>
+                            <tbody id="expensesTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="data-card">
+                <div class="card-header-custom">
+                    <h5 class="mb-0">Tax Summary</h5>
+                </div>
+                <div class="card-body-custom">
+                    <div class="tax-details">
+                        <div class="tax-row">
+                            <span>CGST (9%)</span>
+                            <strong id="cgstAmount">₹0</strong>
+                        </div>
+                        <div class="tax-row">
+                            <span>SGST (9%)</span>
+                            <strong id="sgstAmount">₹0</strong>
+                        </div>
+                        <div class="tax-row">
+                            <span>IGST (18%)</span>
+                            <strong id="igstAmount">₹0</strong>
+                        </div>
+                        <div class="tax-row total">
+                            <span>Total Tax</span>
+                            <strong id="totalTax">₹0</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Revenue Table -->
+    <div class="data-card">
+        <div class="card-header-custom">
+            <h5 class="mb-0">Revenue Details</h5>
+        </div>
+        <div class="card-body-custom p-0">
+            <div class="table-responsive">
+                <table class="table-clean">
+                    <thead>
+                        <tr>
+                            <th>Invoice #</th>
+                            <th>Customer</th>
+                            <th>Date</th>
+                            <th>Amount (₹)</th>
+                            <th>Tax (₹)</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="revenueTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Expense Modal -->
+<div class="modal fade" id="expenseModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Expense</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="expenseForm">
+                    <div class="mb-3">
+                        <label>Category</label>
+                        <select id="expenseCategory" class="form-select" required>
+                            <option value="Salary">Salary</option>
+                            <option value="Rent">Rent</option>
+                            <option value="Utilities">Utilities</option>
+                            <option value="Marketing">Marketing</option>
+                            <option value="Software">Software</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label>Amount (₹)</label>
+                        <input type="number" step="0.01" id="expenseAmount" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Date</label>
+                        <input type="date" id="expenseDate" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Description</label>
+                        <textarea id="expenseDesc" class="form-control" rows="2"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-primary" onclick="saveExpense()">Save Expense</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .filter-card, .metric-card, .chart-card, .data-card {
+        background: var(--bs-card-bg);
+        border-radius: 16px;
+        border: 1px solid var(--bs-border-color);
+        padding: 1.25rem;
+    }
+    
+    .metric-card {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+    
+    .metric-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .metric-icon i {
+        font-size: 1.5rem;
+        color: white;
+    }
+    
+    .metric-info {
+        flex: 1;
+    }
+    
+    .metric-label {
+        font-size: 0.8rem;
+        color: var(--bs-secondary-color);
+    }
+    
+    .metric-value {
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0;
+    }
+    
+    .card-header-custom {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+        padding-bottom: 0.75rem;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+    
+    .chart-legend {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.8rem;
+    }
+    
+    .table-mini {
+        width: 100%;
+    }
+    
+    .table-mini th, .table-mini td {
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+    
+    .tax-details {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+    
+    .tax-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.5rem 0;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+    
+    .tax-row.total {
+        font-size: 1.1rem;
+        font-weight: 700;
+        border-bottom: none;
+        padding-top: 0.75rem;
+        margin-top: 0.5rem;
+        border-top: 2px solid var(--bs-border-color);
+    }
+    
+    .table-clean {
+        width: 100%;
+    }
+    
+    .table-clean th, .table-clean td {
+        padding: 0.9rem 1rem;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+    
+    .status-badge {
+        padding: 0.25rem 0.6rem;
+        border-radius: 20px;
+        font-size: 0.7rem;
+        font-weight: 500;
+    }
+    
+    .status-paid { background: #d4edda; color: #155724; }
+    .status-pending { background: #fff3cd; color: #856404; }
+    .status-overdue { background: #f8d7da; color: #721c24; }
+    
+    [data-bs-theme="dark"] .status-paid { background: #1e4620; color: #a3e4a3; }
+    [data-bs-theme="dark"] .status-pending { background: #5c4a1a; color: #ffe8a3; }
+    [data-bs-theme="dark"] .status-overdue { background: #5c1e24; color: #f8a5a5; }
+    
+    .btn-group .btn {
+        border-radius: 8px;
+        margin: 0 2px;
+    }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script>
+    let revenueProfitChart, paymentPieChart;
+    let expenses = [];
+    
+    // Initialize expenses from localStorage
+    function loadExpenses() {
+        const saved = localStorage.getItem('expenses');
+        if(saved) {
+            expenses = JSON.parse(saved);
+        } else {
+            expenses = [
+                { id: 1, category: 'Salary', amount: 50000, date: '2026-01-15', description: 'January salaries' },
+                { id: 2, category: 'Rent', amount: 20000, date: '2026-01-05', description: 'Office rent' },
+                { id: 3, category: 'Software', amount: 5000, date: '2026-01-10', description: 'Software subscriptions' }
+            ];
+        }
+        displayExpenses();
+    }
+    
+    function saveExpenses() {
+        localStorage.setItem('expenses', JSON.stringify(expenses));
+    }
+    
+    function displayExpenses() {
+        const tbody = document.getElementById('expensesTableBody');
+        tbody.innerHTML = expenses.map(exp => `
+            <tr>
+                <td>${exp.category}</td>
+                <td>₹${exp.amount.toLocaleString('en-IN')}</td>
+                <td>${exp.date}</td>
+                <td><button class="btn btn-sm btn-danger" onclick="deleteExpense(${exp.id})"><i class="bi bi-trash"></i></button></td>
+            </tr>
+        `).join('');
+    }
+    
+    function deleteExpense(id) {
+        expenses = expenses.filter(e => e.id !== id);
+        saveExpenses();
+        displayExpenses();
+        loadReports();
+    }
+    
+    async function saveExpense() {
+        const newExpense = {
+            id: Date.now(),
+            category: document.getElementById('expenseCategory').value,
+            amount: parseFloat(document.getElementById('expenseAmount').value),
+            date: document.getElementById('expenseDate').value,
+            description: document.getElementById('expenseDesc').value
+        };
+        
+        expenses.push(newExpense);
+        saveExpenses();
+        bootstrap.Modal.getInstance(document.getElementById('expenseModal')).hide();
+        document.getElementById('expenseForm').reset();
+        displayExpenses();
+        loadReports();
+    }
+    
+    async function loadReports() {
+        const year = document.getElementById('yearFilter').value;
+        const period = document.getElementById('periodFilter').value;
+        const customer = document.getElementById('customerFilter').value;
+        const status = document.getElementById('statusFilter').value;
+        
+        // Get all invoices
+        const invoices = await fetch('/api/invoices').then(r => r.json());
+        
+        // Filter invoices
+        let filteredInvoices = invoices.filter(inv => {
+            const invYear = new Date(inv.issue_date).getFullYear();
+            if(year !== 'all' && invYear != year) return false;
+            if(customer !== 'all' && inv.customer_id != customer) return false;
+            if(status !== 'all') {
+                if(status === 'pending' && !['sent', 'draft'].includes(inv.status)) return false;
+                if(status !== 'pending' && inv.status !== status) return false;
+            }
+            return true;
+        });
+        
+        // Calculate totals
+        const paidInvoices = filteredInvoices.filter(inv => inv.status === 'paid');
+        const totalRevenue = paidInvoices.reduce((sum, inv) => sum + parseFloat(inv.total_amount), 0);
+        const totalExpensesAmount = expenses.reduce((sum, exp) => sum + exp.amount, 0);
+        const netProfit = totalRevenue - totalExpensesAmount;
+        const profitMargin = totalRevenue > 0 ? (netProfit / totalRevenue * 100).toFixed(1) : 0;
+        
+        document.getElementById('totalRevenue').innerHTML = `₹${totalRevenue.toLocaleString('en-IN')}`;
+        document.getElementById('totalExpenses').innerHTML = `₹${totalExpensesAmount.toLocaleString('en-IN')}`;
+        document.getElementById('netProfit').innerHTML = `₹${netProfit.toLocaleString('en-IN')}`;
+        document.getElementById('profitMargin').innerHTML = `${profitMargin}%`;
+        
+        // Calculate Tax (GST - 18% on revenue)
+        const taxRate = 0.18;
+        const totalTaxAmount = totalRevenue * taxRate;
+        const cgst = totalTaxAmount / 2;
+        const sgst = totalTaxAmount / 2;
+        
+        document.getElementById('cgstAmount').innerHTML = `₹${cgst.toLocaleString('en-IN')}`;
+        document.getElementById('sgstAmount').innerHTML = `₹${sgst.toLocaleString('en-IN')}`;
+        document.getElementById('igstAmount').innerHTML = `₹0`;
+        document.getElementById('totalTax').innerHTML = `₹${totalTaxAmount.toLocaleString('en-IN')}`;
+        
+        // Prepare chart data based on period
+        let chartLabels = [];
+        let revenueData = [];
+        let profitData = [];
+        
+        if(period === 'monthly') {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            chartLabels = months;
+            for(let i = 0; i < 12; i++) {
+                const monthRevenue = paidInvoices.filter(inv => new Date(inv.issue_date).getMonth() === i)
+                    .reduce((sum, inv) => sum + parseFloat(inv.total_amount), 0);
+                revenueData.push(monthRevenue);
+                profitData.push(monthRevenue - (totalExpensesAmount / 12));
+            }
+        } else if(period === 'quarterly') {
+            chartLabels = ['Q1 (Jan-Mar)', 'Q2 (Apr-Jun)', 'Q3 (Jul-Sep)', 'Q4 (Oct-Dec)'];
+            for(let q = 0; q < 4; q++) {
+                let quarterRevenue = 0;
+                for(let m = q*3; m < (q+1)*3; m++) {
+                    quarterRevenue += paidInvoices.filter(inv => new Date(inv.issue_date).getMonth() === m)
+                        .reduce((sum, inv) => sum + parseFloat(inv.total_amount), 0);
+                }
+                revenueData.push(quarterRevenue);
+                profitData.push(quarterRevenue - (totalExpensesAmount / 4));
+            }
+        } else {
+            // Yearly - last 5 years
+            const years = [2022, 2023, 2024, 2025, 2026];
+            chartLabels = years;
+            for(let y of years) {
+                const yearRevenue = paidInvoices.filter(inv => new Date(inv.issue_date).getFullYear() === y)
+                    .reduce((sum, inv) => sum + parseFloat(inv.total_amount), 0);
+                revenueData.push(yearRevenue);
+                profitData.push(yearRevenue - totalExpensesAmount);
+            }
+        }
+        
+        // Update charts
+        if(revenueProfitChart) revenueProfitChart.destroy();
+        revenueProfitChart = new Chart(document.getElementById('revenueProfitChart'), {
+            type: 'line',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    {
+                        label: 'Revenue',
+                        data: revenueData,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Net Profit',
+                        data: profitData,
+                        borderColor: '#28a745',
+                        backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `${context.dataset.label}: ₹${context.raw.toLocaleString('en-IN')}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: {
+                            callback: function(value) {
+                                return '₹' + value.toLocaleString('en-IN');
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Payment distribution pie chart
+        const paidCount = filteredInvoices.filter(inv => inv.status === 'paid').length;
+        const pendingCount = filteredInvoices.filter(inv => ['sent', 'draft'].includes(inv.status)).length;
+        const overdueCount = filteredInvoices.filter(inv => inv.status === 'overdue').length;
+        
+        if(paymentPieChart) paymentPieChart.destroy();
+        paymentPieChart = new Chart(document.getElementById('paymentPieChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Paid', 'Pending', 'Overdue'],
+                datasets: [{
+                    data: [paidCount, pendingCount, overdueCount],
+                    backgroundColor: ['#28a745', '#ffc107', '#dc3545']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: { position: 'bottom' }
+                }
+            }
+        });
+        
+        // Revenue table
+        const tbody = document.getElementById('revenueTableBody');
+        tbody.innerHTML = filteredInvoices.map(inv => {
+            const tax = parseFloat(inv.total_amount) * 0.18;
+            let statusClass = '';
+            if(inv.status === 'paid') statusClass = 'status-paid';
+            else if(inv.status === 'overdue') statusClass = 'status-overdue';
+            else statusClass = 'status-pending';
+            
+            return `
+                <tr>
+                    <td>${inv.invoice_number}</td>
+                    <td>${inv.customer_name}</td>
+                    <td>${inv.issue_date}</td>
+                    <td>₹${parseFloat(inv.total_amount).toLocaleString('en-IN')}</td>
+                    <td>₹${tax.toLocaleString('en-IN')}</td>
+                    <td><span class="status-badge ${statusClass}">${inv.status.toUpperCase()}</span></td>
+                </tr>
+            `;
+        }).join('');
+    }
+    
+    // Load customers for filter
+    async function loadCustomers() {
+        const customers = await fetch('/api/customers').then(r => r.json());
+        const customerSelect = document.getElementById('customerFilter');
+        customerSelect.innerHTML = '<option value="all">All Customers</option>' + 
+            customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    }
+    
+    // Export functions
+    function exportPDF() {
+        window.print();
+    }
+    
+    function exportExcel() {
+        const table = document.querySelector('.table-clean');
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.table_to_sheet(table);
+        XLSX.utils.book_append_sheet(wb, ws, 'Revenue Report');
+        XLSX.writeFile(wb, `revenue_report_${new Date().toISOString().split('T')[0]}.xlsx`);
+    }
+    
+    // Initialize
+    document.getElementById('yearFilter').value = new Date().getFullYear();
+    document.getElementById('expenseDate').valueAsDate = new Date();
+    
+    loadCustomers();
+    loadExpenses();
+    loadReports();
+    
+    // Auto-refresh every minute
+    setInterval(loadReports, 60000);
+</script>
+{% endblock %}
