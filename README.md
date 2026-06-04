@@ -19,17 +19,6 @@ This is my Invoice Management System project developed using Python, HTML, CSS a
 - CSS
 - SQLite
 
-## Screenshots
-
-### Login Page
-![Login](SS/login.png)
-
-### Dashboard
-![Dashboard](SS/dashboard.png)
-
-### Create Invoice
-![Create Invoice](SS/create-invoice.png)
-
 ## About the Project
 
 I created this project to learn how invoice management systems work and to improve my Python, database, and web development skills.
