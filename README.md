@@ -4,13 +4,13 @@ This is my Invoice Management System project developed using Python, HTML, CSS a
 
 ## Features
 
- User Login
- Add Customer Details
- Add Product Details
- Create Invoice
- View Invoice Records
- Revenue Report
- Database Storage using SQLite
+ - User Login
+ - Add Customer Details
+ - Add Product Details
+ - Create Invoice
+ - View Invoice Records
+ - Revenue Report
+ - Database Storage using SQLite
 
 ## Technologies Used
 
